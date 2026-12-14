@@ -90,9 +90,6 @@ Run `python scripts/measure.py` (Python 3 only, no installs) with the platform r
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): diagram, every API, every event, failure scenarios
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): how to get a live demo of a 12-container system
 
-## Not included, to keep it simple
-Real payment gateway, real e-mail sending, delivery partners, rate limiting at the gateway (needs Redis), Kubernetes, Testcontainers, schema registry, service-to-service mTLS.
-
 ## Testing
 ```
 mvn clean verify
