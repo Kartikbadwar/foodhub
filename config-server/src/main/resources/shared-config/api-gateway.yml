@@ -1,0 +1,36 @@
+# Routes of the API gateway. "lb://name" = look the service up in Eureka and load-balance between its instances.
+# The JWT check happens in JwtAuthGlobalFilter. /internal/** is deliberately NOT routed.
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:                      # only needed when the React dev server (another port) calls the gateway
+            cors-configurations:
+              '[/**]':
+                allowedOrigins:
+                  - http://localhost:5173
+                  - http://localhost:3000
+                allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+                allowedHeaders: [Authorization, Content-Type]
+          routes:
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/v1/auth/**
+            - id: restaurant-service
+              uri: lb://restaurant-service
+              predicates:
+                - Path=/api/v1/restaurants/**,/api/v1/owner/restaurants/**,/api/v1/owner/menu/**
+            - id: order-service
+              uri: lb://order-service
+              predicates:
+                - Path=/api/v1/orders/**,/api/v1/owner/orders/**
+            - id: payment-service
+              uri: lb://payment-service
+              predicates:
+                - Path=/api/v1/payments/**
+            - id: notification-service
+              uri: lb://notification-service
+              predicates:
+                - Path=/api/v1/notifications/**

@@ -1,0 +1,20 @@
+# Tests: in-memory H2 (PostgreSQL mode) running the SAME Flyway migrations as production, with Hibernate
+# "validate" to prove the entities match the migrated schema. No Docker, Kafka or Eureka needed.
+spring:
+  datasource:
+    url: jdbc:h2:mem:auth_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  internal-token: test-internal-token
+  jwt:
+    secret: ZGV2LW9ubHktc2VjcmV0LWtleS1jaGFuZ2UtbWUtaW4tcHJvZHVjdGlvbi0xMjM0NTY3OA==
+  admin:
+    email: admin@test.com
+    password: Admin@12345
+  outbox:
+    enabled: false

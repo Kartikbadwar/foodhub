@@ -1,0 +1,21 @@
+target/
+.idea/
+*.iml
+.vscode/
+.env
+*.log
+logs/
+node_modules/
+dist/
+
+# IDE
+/.idea/
+
+# secrets and local files
+
+# build output
+
+# uploads and original photos
+uploads/
+posters_original/
+restaurant_originals/

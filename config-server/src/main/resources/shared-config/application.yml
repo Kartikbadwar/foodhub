@@ -1,0 +1,36 @@
+# Served by the Config Server to EVERY service (and the gateway). Defaults are for running on your own machine;
+# application-docker.yml overrides the host names when running in Docker Compose.
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+spring:
+  jackson:
+    default-property-inclusion: non_null
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      auto-offset-reset: earliest      # a new consumer group reads old events too
+    template:
+      observation-enabled: true        # trace ids travel inside Kafka messages
+    listener:
+      observation-enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0                 # trace every request (lower this in a busy production system)
+    export:
+      zipkin:
+        endpoint: http://localhost:9411/api/v2/spans

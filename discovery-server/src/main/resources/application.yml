@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: discovery-server
+
+server:
+  port: 8761
+
+eureka:
+  client:
+    register-with-eureka: false     # the registry does not register with itself
+    fetch-registry: false
+  server:
+    enable-self-preservation: false # drop dead instances quickly (good for a demo; keep true in big clusters)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

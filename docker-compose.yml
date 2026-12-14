@@ -1,0 +1,150 @@
+# Whole platform. Needs a .env file:  cp .env.example .env
+# Start order is enforced with healthchecks: postgres + kafka -> discovery -> config -> services -> gateway -> frontend.
+
+x-java-service: &java-service
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    kafka: { condition: service_healthy }
+    discovery-server: { condition: service_healthy }
+    config-server: { condition: service_healthy }
+
+x-java-env: &java-env
+  SPRING_PROFILES_ACTIVE: prod,docker
+  CONFIG_SERVER_URL: http://config-server:8888
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:?copy .env.example to .env}
+  JWT_SECRET: ${JWT_SECRET:?copy .env.example to .env}
+  DB_USERNAME: food
+  DB_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: food
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U food"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+    restart: unless-stopped
+
+  zipkin:
+    image: openzipkin/zipkin:3
+    ports: ["9411:9411"]
+    restart: unless-stopped
+
+  discovery-server:
+    build: { context: ., args: { SERVICE: discovery-server } }
+    ports: ["8761:8761"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  config-server:
+    build: { context: ., args: { SERVICE: config-server } }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8888/actuator/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  auth-service:
+    <<: *java-service
+    build: { context: ., args: { SERVICE: auth-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/auth_db
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?copy .env.example to .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?copy .env.example to .env}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+
+  restaurant-service:
+    <<: *java-service
+    build: { context: ., args: { SERVICE: restaurant-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/restaurant_db
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+
+  order-service:
+    <<: *java-service
+    build: { context: ., args: { SERVICE: order-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/order_db
+      APP_RESTAURANT_SERVICE_URL: http://restaurant-service:8082
+
+  payment-service:
+    <<: *java-service
+    build: { context: ., args: { SERVICE: payment-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/payment_db
+
+  notification-service:
+    <<: *java-service
+    build: { context: ., args: { SERVICE: notification-service } }
+    environment:
+      <<: *java-env
+      DB_URL: jdbc:postgresql://postgres:5432/notification_db
+
+  api-gateway:
+    build: { context: ., args: { SERVICE: api-gateway } }
+    ports: ["8080:8080"]
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,docker
+      CONFIG_SERVER_URL: http://config-server:8888
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?copy .env.example to .env}
+      JWT_SECRET: ${JWT_SECRET:?copy .env.example to .env}
+    depends_on:
+      discovery-server: { condition: service_healthy }
+      config-server: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 100
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports: ["3000:80"]
+    depends_on:
+      api-gateway: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  kafka-data:
